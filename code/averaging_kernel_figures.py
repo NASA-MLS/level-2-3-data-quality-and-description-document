@@ -29,6 +29,8 @@ from matplotlib.ticker import MultipleLocator
 from matplotlib.gridspec import SubplotSpec
 from matplotlib.ticker import ScalarFormatter, FuncFormatter
 
+from IPython.display import display
+
 SOURCE_PATH = Path("../data")
 DESTINATION_PATH = Path("../new_kernel_figures")
 ALONG_TRACK_SPACING = 165.0
@@ -39,8 +41,11 @@ ALONG_TRACK_SPACING = 165.0
 matplotlib.use("Agg")
 
 
-def setup_figures(kernels: xr.DataTree) -> dict[str, BaseKernelFigure]:
+def setup_figures(
+    kernels: xr.DataTree, decade_window: float = np.nan
+) -> dict[str, BaseKernelFigure]:
     """Creates all the figures"""
+    kernels = ensure_1d_kernels(kernels, decade_window=decade_window)
     figures: dict[str, BaseKernelFigure] = {
         "BrO": HorizontalOnlyKernelFigure(
             product="BrO",
@@ -75,7 +80,7 @@ def setup_figures(kernels: xr.DataTree) -> dict[str, BaseKernelFigure]:
         "H2O_HR": StandardKernelFigure(
             product="H2O",
             kernels=kernels,
-            pressure_range=slice(1000, 0.000_01),
+            pressure_range=slice(1000, 0.000_1),
         ),
         "HCl": StandardKernelFigure(
             product="HCl",
@@ -145,11 +150,11 @@ def setup_figures(kernels: xr.DataTree) -> dict[str, BaseKernelFigure]:
     return figures
 
 
-def read_kernels() -> xr.DataTree:
+def read_kernels(source: Literal["1d", "2d"] = "1d") -> xr.DataTree:
     """Read all the 1D averaging kernel NetCDF files into a DataTree"""
     validate_environment()
     # Find all the files
-    netcdf_files = list(SOURCE_PATH.glob("*1D*.nc4"))
+    netcdf_files = list(SOURCE_PATH.glob(f"*{source.upper()}*.nc4"))
     result = xr.DataTree()
     for netcdf_file in netcdf_files:
         key = netcdf_file.stem.split("_")[-1]
@@ -157,7 +162,7 @@ def read_kernels() -> xr.DataTree:
     return result
 
 
-def draw_figures(figures: dict[str, BaseKernelFigure]):
+def draw_figures(figures: dict[str, BaseKernelFigure], file_suffix: str = ""):
     """Draw all the figures"""
     validate_environment()
     # Set up some plot defaults that apply to the indented block beneath
@@ -174,7 +179,7 @@ def draw_figures(figures: dict[str, BaseKernelFigure]):
         # Loop over the figures and draw them.
         for key, figure in figures.items():
             print(f"{key}, ", end="", flush=True)
-            figure.draw()
+            figure.draw(file_suffix=file_suffix)
         print("done.")
 
 
@@ -202,7 +207,7 @@ class BaseKernelFigure:
     panels: list[KernelPanel]
     panel_titles: list[str]
 
-    def draw(self):
+    def draw(self, file_suffix: str = ""):
         """Draw the averaging kernel figure"""
         # Work out how big the figure is going to be, the size in cm is drawn
         # from the predecessor IDL code
@@ -277,7 +282,7 @@ class BaseKernelFigure:
         # code don't produce unnecessary new versions for git/Overleaf to
         # store.
         figure.savefig(
-            DESTINATION_PATH / f"avk-{self.name}.pdf",
+            DESTINATION_PATH / f"avk-{self.name}{file_suffix}.pdf",
             metadata={
                 "CreationDate": None,
                 "ModDate": None,
@@ -489,6 +494,71 @@ class KernelPanel:
             )
 
 
+def ensure_1d_kernels(
+    kernels: xr.DataTree, decade_window: float = np.nan
+) -> xr.DataTree:
+    """Ensure the kernels are 1D, including by collapsing if/as needed
+
+    If supplied 1d kernels, then there is nothing to do.  If supplied 2d
+    kernels, we collapse them horizontally for the vertical kernels, and
+    vertically (over a given (log10) pressure range) for the horizontal
+    kernels"""
+    dimensionality = ascertain_kernel_dimensionality(kernels)
+    if dimensionality == "1d":
+        return kernels
+    # OK, we have 2d kernels, we're going to collapse them
+    result = xr.DataTree()
+    for bin, products in kernels.children.items():
+        result[bin] = xr.DataTree()
+        for product, matrix in products.children.items():
+            result[bin][product] = xr.DataTree()
+            # Compute avkv by horizontally collapsing; not quite sure why the
+            # line below is so convoluted
+            m = matrix.to_dataset().squeeze("One", drop=True)["value"]
+            avkv = m.sum(dim="TruthPhi")
+            result[bin][product]["avkv"] = avkv
+            # Compute avkv by vertically collapsing, potentially over a narrow
+            # range.
+            if not np.isfinite(decade_window):
+                avkh = m.sum(dim="TruthLevel")
+            else:
+                z = -xr.apply_ufunc(np.log10, m["TruthLevel"])
+                avkh_slices = []
+                for i_level in range(m.sizes["RetrievalLevel"]):
+                    # Extract the kernel for this retrieval level
+                    subset = m.isel({"RetrievalLevel": i_level})
+                    # Now further subset to the truth levels within
+                    # decade_window of this retrieval level
+                    delta_z = -np.log10(subset["RetrievalLevel"].values) - z
+                    delta_z = xr.apply_ufunc(np.abs, delta_z)
+                    subset = subset.where(delta_z <= decade_window, drop=True)
+                    avkh_slices.append(subset.sum(dim="TruthLevel"))
+                avkh = xr.concat(avkh_slices, dim=m["RetrievalLevel"]).transpose()
+            result[bin][product]["avkh"] = avkh
+    return result
+
+
+def ascertain_kernel_dimensionality(kernels: xr.DataTree) -> Literal["1d", "2d"]:
+    """Return 1d or 2d, depending on the nature of the kernels supplied"""
+    all_results: set[str] = set()
+    for bin, products in kernels.children.items():
+        for product, matrices in products.children.items():
+            has_value = "value" in matrices.data_vars
+            has_avkh = "avkh" in matrices.data_vars
+            has_avkv = "avkv" in matrices.data_vars
+            if has_value and len(matrices.data_vars) == 1:
+                all_results.add("2d")
+            elif has_avkh and has_avkv and len(matrices.data_vars) == 2:
+                all_results.add("1d")
+            else:
+                raise ValueError(f"Bin {bin} for {product} is ambiguous")
+    if len(all_results) != 1:
+        raise ValueError("Inconsistent kernels")
+    else:
+        result = list(all_results)[0]
+        return cast(Literal["1d", "1d"], result)
+
+
 def draw_vertical_kernel(ax: Axes, kernel: xr.DataArray, pressure_range: slice):
     """Draw a vertical averaging kernel panel
 
@@ -695,7 +765,7 @@ def generate_ascii_summary_file(kernel: xr.Dataset, filename: str | Path, produc
             file.write(" ".join([f"{v:{w}g}" for v, w in zip(values, widths)]) + "\n")
 
 
-def generate_all_ascii_summary_files(kernels: xr.DataTree):
+def generate_all_ascii_summary_files(kernels: xr.DataTree, file_suffix: str = ""):
     """Generate all the ASCII summary files"""
     validate_environment()
     print("Generating ASCII summary files, ", end="", flush=True)
@@ -703,7 +773,9 @@ def generate_all_ascii_summary_files(kernels: xr.DataTree):
     destination.mkdir(parents=True, exist_ok=True)
     for bin_name, bin in kernels.children.items():
         for product, kernel in bin.children.items():
-            filename = destination / f"avk-{product}-{bin_name}-summary.txt"
+            filename = (
+                destination / f"avk-{product}-{bin_name}{file_suffix}-summary.txt"
+            )
             generate_ascii_summary_file(
                 kernel=kernel,
                 filename=filename,
