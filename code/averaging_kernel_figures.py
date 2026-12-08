@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, cast, Optional
+from typing import Any, Literal, cast, Optional, Iterable
 
 import matplotlib
 from numpy.typing import NDArray
@@ -38,7 +38,7 @@ ALONG_TRACK_SPACING = 165.0
 
 # This tells matplotlib we're just producing PDF files, so no need for X11 or
 # Mac, or whatever graphics.
-matplotlib.use("Agg")
+# matplotlib.use("Agg")
 
 
 def setup_figures(
@@ -162,8 +162,14 @@ def read_kernels(source: Literal["1d", "2d"] = "1d") -> xr.DataTree:
     return result
 
 
-def draw_figures(figures: dict[str, BaseKernelFigure], file_suffix: str = ""):
+def draw_figures(
+    figures: dict[str, BaseKernelFigure],
+    file_suffix: str = "",
+    products: Optional[Iterable[str]] = None,
+):
     """Draw all the figures"""
+    if products is None:
+        products = figures.keys()
     validate_environment()
     # Set up some plot defaults that apply to the indented block beneath
     with plt.rc_context(
@@ -178,6 +184,8 @@ def draw_figures(figures: dict[str, BaseKernelFigure], file_suffix: str = ""):
         print("Doing averaging kernel plots: ", end="", flush=True)
         # Loop over the figures and draw them.
         for key, figure in figures.items():
+            if products is not None and figure.product not in products:
+                continue
             print(f"{key}, ", end="", flush=True)
             figure.draw(file_suffix=file_suffix)
         print("done.")
@@ -204,6 +212,7 @@ class BaseKernelFigure:
     name: str
     n_rows: int
     n_columns: int
+    product: str
     panels: list[KernelPanel]
     panel_titles: list[str]
 
@@ -344,6 +353,7 @@ class TwoRowKernelFigure(BaseKernelFigure):
         super().__init__(
             n_rows=n_rows,
             n_columns=n_columns,
+            product=product,
             panels=panels,
             panel_titles=panel_titles,
             name=name,
@@ -442,6 +452,7 @@ class HorizontalOnlyKernelFigure(BaseKernelFigure):
             name=product,
             n_rows=n_rows,
             n_columns=n_columns,
+            product=product,
             panels=panels,
             panel_titles=panel_titles,
         )
@@ -477,14 +488,14 @@ class KernelPanel:
         """
         if self.flavor == "vertical":
             draw_vertical_kernel(
-                ax=ax,
                 kernel=self.kernel,
+                ax=ax,
                 pressure_range=self.pressure_range,
             )
         elif self.flavor == "horizontal":
             draw_horizontal_kernel(
-                ax=ax,
                 kernel=self.kernel,
+                ax=ax,
                 pressure_range=self.pressure_range,
             )
         else:
@@ -559,7 +570,11 @@ def ascertain_kernel_dimensionality(kernels: xr.DataTree) -> Literal["1d", "2d"]
         return cast(Literal["1d", "1d"], result)
 
 
-def draw_vertical_kernel(ax: Axes, kernel: xr.DataArray, pressure_range: slice):
+def draw_vertical_kernel(
+    kernel: xr.DataArray,
+    ax: Optional[Axes] = None,
+    pressure_range: Optional[slice] = None,
+):
     """Draw a vertical averaging kernel panel
 
     Parameters
@@ -571,6 +586,12 @@ def draw_vertical_kernel(ax: Axes, kernel: xr.DataArray, pressure_range: slice):
     pressure_range : slice
         The pressure range over which to show the kernel
     """
+    if ax is None:
+        ax = plt.gca()
+    if pressure_range is None:
+        pressure_range = slice(
+            float(kernel["RetrievalLevel"].max()), float(kernel["RetrievalLevel"].min())
+        )
     # Set up the bottom x axis range/label
     ax.set_xlim(-0.2, 1.2)
     ax.xaxis.set_major_locator(MultipleLocator(0.2))
@@ -632,7 +653,11 @@ def draw_vertical_kernel(ax: Axes, kernel: xr.DataArray, pressure_range: slice):
     )
 
 
-def draw_horizontal_kernel(ax: Axes, kernel: xr.DataArray, pressure_range: slice):
+def draw_horizontal_kernel(
+    kernel: xr.DataArray,
+    ax: Optional[Axes] = None,
+    pressure_range: Optional[slice] = None,
+):
     """Draw a horizontal averaging kernel panel
 
     Parameters
@@ -644,6 +669,13 @@ def draw_horizontal_kernel(ax: Axes, kernel: xr.DataArray, pressure_range: slice
     pressure_range : slice
         The pressure range over which to show the kernel
     """
+    # Setup defaults
+    if ax is None:
+        ax = plt.gca()
+    if pressure_range is None:
+        pressure_range = slice(
+            float(kernel["RetrievalLevel"].max()), float(kernel["RetrievalLevel"].min())
+        )
     # Set up the bottom x axis range/label
     profile_span = 8
     assert (profile_span % 2) == 0, "Must have even number of profiles"
@@ -765,7 +797,11 @@ def generate_ascii_summary_file(kernel: xr.Dataset, filename: str | Path, produc
             file.write(" ".join([f"{v:{w}g}" for v, w in zip(values, widths)]) + "\n")
 
 
-def generate_all_ascii_summary_files(kernels: xr.DataTree, file_suffix: str = ""):
+def generate_all_ascii_summary_files(
+    kernels: xr.DataTree,
+    file_suffix: str = "",
+    products: Optional[Iterable[str]] = None,
+):
     """Generate all the ASCII summary files"""
     validate_environment()
     print("Generating ASCII summary files, ", end="", flush=True)
@@ -773,6 +809,9 @@ def generate_all_ascii_summary_files(kernels: xr.DataTree, file_suffix: str = ""
     destination.mkdir(parents=True, exist_ok=True)
     for bin_name, bin in kernels.children.items():
         for product, kernel in bin.children.items():
+            # Potentially skip products that have not been requested
+            if products is not None and product not in products:
+                continue
             filename = (
                 destination / f"avk-{product}-{bin_name}{file_suffix}-summary.txt"
             )
@@ -859,6 +898,7 @@ if __name__ == "__main__":
 # cspell: words subplotspec
 # cspell: words textcoords
 # cspell: words tightbbox
+# cspell: words ufunc
 # cspell: words UTLS
 # cspell: words xlabel
 # cspell: words xlim
