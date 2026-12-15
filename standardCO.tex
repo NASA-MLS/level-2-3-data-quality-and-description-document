@@ -37,7 +37,10 @@ In the mesosphere, the spectral lines measured by MLS are very narrow compared t
 \subsection{Resolution}
 \onestandardavk{CO}{CO}%
 
-Figure~\ref{fig:AvkCO} shows the horizontal and vertical averaging kernels for \thisv MLS CO\@. Estimated vertical and horizontal resolutions are essentially identical to those of \prevv and \viv. The vertical resolution is in the range 3.5--5\,km from the upper troposphere to the lower mesosphere, degrading to 6--7\,km in the upper mesosphere. Down to the 215\,hPa level, the vertical averaging kernels are sharply peaked at the level being retrieved, but while the \mbox{316-hPa} measurement contains a contribution from 316\,hPa, it has a larger contribution from 215\,hPa and a negative contribution around 100\,hPa of similar magnitude to that at 316\,hPa. The retrieved value at 316\,hPa is thus more an extrapolation of the profile higher in the UTLS than it is an independent measurement at 316\,hPa, and it is not recommended for scientific use. The horizontal resolution is about 200\,km in the mesosphere, degrading slowly to 300\,km with decreasing height in the stratosphere and more rapidly to about 460\,km at 100\,hPa and 690\,km at 215\,hPa.
+Figure~\ref{fig:AvkCO} shows the horizontal and vertical averaging kernels for \thisv MLS CO\@. Estimated vertical and horizontal resolutions derived from the averaging kernels shown here are essentially identical to what was reported in the \prevv and \viv data quality documents. The vertical resolution is in the range 3.5--5\,km from the upper troposphere to the lower mesosphere, degrading to 6--7\,km in the upper mesosphere. Down to the 215\,hPa level, the vertical averaging kernels are sharply peaked at the level being retrieved, but while the \mbox{316-hPa} measurement contains a contribution from 316\,hPa, it has a larger contribution from 215\,hPa and a negative contribution around 100\,hPa of similar magnitude to that at 316\,hPa. The retrieved value at 316\,hPa is thus more an extrapolation of the profile higher in the UTLS than it is an independent measurement at 316\,hPa, and it is not recommended for scientific use.
+
+Horizontal averaging kernels are produced by summing the contributions to a given retrieval level and profile offset from all truth levels. The jaggednesss of the horizontal averaging kernels for upper mesospheric and lower thermospheric (UMLT) retrieval levels results from the cumulative effect of small positive and negative values at truth levels far down in the stratosphere. Typical CO mixing ratios at these stratospheric levels are more than two orders of magnitude smaller than those of UMLT truth levels, so the contributions of stratospheric truth to UMLT retrievals are negligible, but our method of collapsing the full averaging kernel to a horizontal averaging kernel treats all truth levels equally. Precomputed averaging kernels are not used in the MLS retrieval, but are rather a bi-product of the optimal estimation used to give users a sense of where contributions to the retrieval originate. For this usage, the contribution of the stratospheric truth levels to UMLT horizontal averaging kernels is spurious.
+In light of this issue, in contrast with the other MLS products, the horizontal resolutions given in Table~\ref{tab:COSummary} are not taken from the black dashed lines in the right hand panels of Figure~\ref{fig:AvkCO}.  Instead, we have chosen to limit the truth levels summed in computing the horizontal averaging kernels to those levels whose pressures are no more than a factor of ten larger or smaller than that at the given retrieval level (the conventional method employed for the other products considers horizontal contributions at all vertical levels). The UMLT level-limited horizontal averaging kernels have single, central peaks that are broader at the highest retrieval levels. Horizontal resolutions of 200\,km at the highest retrieval levels reported in previous versions of this document were based upon the full width at half maximum of a ``tooth'' of a jagged kernel. The horizontal resolutions derived from our revised horizontal averaging kernels are approximately 400\,km at 0.001\,hPa, 200\,km at 0.01\,hPa, 280\,km at 0.1\,hPa, 240\,km at 1\,hPa, 400\,km at 10\,hPa, 450\,km at 100\,hPa degrading to 580\,km at 215\,hPa. These values are reflected in Table~\ref{tab:COSummary}.
 
 \subsection{Precision}
 
@@ -106,19 +109,19 @@ V $\times$ H\\km} &
 $<0.001$  &    ---        &   ---   &    ---      & Not retrieved\\
 0.00046  & ---       &   ---   &    ---    & Unsuitable
 for scientific use \\
-0.001  &   7.2   $\times$ 200 &  12000  & validation needed & possibly use, with caution\\
-0.0022 &   5.9   $\times$ 200 &  8700  & validation needed  & possibly use, with caution \\
-0.0046 &   5.8   $\times$ 200 &  6000  &   $+$20\% to $+$50\%     &  \\
+0.001  &   7.2   $\times$ 400 &  12000  & validation needed & possibly use, with caution\\
+0.0022 &   5.9   $\times$ 300 &  8700  & validation needed  & possibly use, with caution \\
+0.0046 &   5.8   $\times$ 240 &  6000  &   $+$20\% to $+$50\%     &  \\
 0.01   &   5.9   $\times$ 200 &  3400   &   $+$20\% to $+$50\%  &  \\
-0.046  &   5.9   $\times$ 200 &  1000   &    $+$20\% to $+$50\%    &  \\
-0.14   &   3.8   $\times$ 200 &  640    &    $+$20\% to $+$50\%    &  \\
+0.046  &   5.9   $\times$ 260 &  1000   &    $+$20\% to $+$50\%    &  \\
+0.14   &   3.8   $\times$ 280 &  640    &    $+$20\% to $+$50\%    &  \\
 1      &   4.1   $\times$ 250 &  120    &    $+$20\% to $+$50\%  &  \\
 10     &   5.0   $\times$ 440 &  16     &    $\pm 10$\%    &  \\
 31     &   4.9   $\times$ 400 &   9     &    $-$70\% to $-$50\%    &  \\
 100    &   4.9   $\times$ 450 &  14     & $\pm$23\,ppbv and $\pm$30\%
 \footnote{Estimated 215--100 hPa systematic uncertainty is the root sum square of the additive and multiplicative terms.} & \\
-147    &   5.1   $\times$ 570 &  16     & $\pm$32\,ppbv and $\pm$30\%$\,^b$ & \\
-215    &   5.4   $\times$ 690 &  19     & $\pm$53\,ppbv and $\pm$30\%$\,^b$ \\
+147    &   5.1   $\times$ 510 &  16     & $\pm$32\,ppbv and $\pm$30\%$\,^b$ & \\
+215    &   5.4   $\times$ 600 &  19     & $\pm$53\,ppbv and $\pm$30\%$\,^b$ \\
 316 & --- & --- & --- & Unsuitable for scientific use\\
 $>$316 & --- & --- & --- & Not retrieved \\
 \bottomrule
