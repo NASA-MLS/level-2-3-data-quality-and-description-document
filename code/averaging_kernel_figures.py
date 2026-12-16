@@ -1,3 +1,4 @@
+#! /usr/bin/env python
 """A stand alone (from other MLS libraries) package for generating kernel plots
 in MLS quality document
 
@@ -17,28 +18,46 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, cast, Optional, Iterable
+from typing import Iterable, Literal, Optional, cast
 
 import matplotlib
-from numpy.typing import NDArray
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 import xarray as xr
 from matplotlib.axes import Axes
-from matplotlib.ticker import MultipleLocator
 from matplotlib.gridspec import SubplotSpec
-from matplotlib.ticker import ScalarFormatter, FuncFormatter
-
-from IPython.display import display
+from matplotlib.ticker import FuncFormatter, MultipleLocator, ScalarFormatter
+from numpy.typing import NDArray
 
 SOURCE_PATH = Path("../data")
 DESTINATION_PATH = Path("../new_kernel_figures")
 ALONG_TRACK_SPACING = 165.0
 
-
 # This tells matplotlib we're just producing PDF files, so no need for X11 or
 # Mac, or whatever graphics.
-# matplotlib.use("Agg")
+matplotlib.use("Agg")
+
+
+def generate_all_standard_averaging_kernel_figures_and_files():
+    """Generates all the averaging kernel figures used in the document."""
+    # Read the 1D and 2D kernels
+    kernels_1d = read_kernels(source="1d")
+    kernels_2d = read_kernels(source="2d")
+    # Generate our special 1D ones that only collapse the horizontal kernels over a
+    # limited vertical range.
+    kernels_limited_window = ensure_1d_kernels(kernels_2d, decade_window=1.0)
+    # Build some combinations to iterate over
+    kernel_collections = [kernels_1d, kernels_limited_window]
+    file_suffixes = ["", "_special-horizontal"]
+    product_collections = [None, ["CO"]]
+    for kernels, products, file_suffix in zip(
+        kernel_collections, product_collections, file_suffixes
+    ):
+        figures = setup_figures(kernels)
+        draw_figures(figures, file_suffix=file_suffix, products=products)
+        generate_all_ascii_summary_files(
+            kernels, file_suffix=file_suffix, products=products
+        )
 
 
 def setup_figures(
@@ -47,7 +66,7 @@ def setup_figures(
     """Creates all the figures"""
     kernels = ensure_1d_kernels(kernels, decade_window=decade_window)
     figures: dict[str, BaseKernelFigure] = {
-        "BrO": HorizontalOnlyKernelFigure(
+        "BrO": VerticalOnlyKernelFigure(
             product="BrO",
             kernels=kernels,
             pressure_range=slice(10, 0.1),
@@ -97,12 +116,12 @@ def setup_figures(
             kernels=kernels,
             pressure_range=slice(1000, 0.1),
         ),
-        "HO2": HorizontalOnlyKernelFigure(
+        "HO2": VerticalOnlyKernelFigure(
             product="HO2",
             kernels=kernels,
             pressure_range=slice(100, 0.1),
         ),
-        "HOCl": HorizontalOnlyKernelFigure(
+        "HOCl": VerticalOnlyKernelFigure(
             product="HOCl",
             kernels=kernels,
             pressure_range=slice(100, 1.0),
@@ -388,10 +407,9 @@ class StandardKernelFigure(TwoRowKernelFigure):
 
 
 class DayNightKernelFigure(TwoRowKernelFigure):
-    """The most common kind of averaging kernel figure
+    """An averaging kernel figure that has day and night rather than EQ and 70N
 
-    Being a 2x2 array of plots, with rows showing the kernel day and night, and
-    the columns showing vertical and horizontal kernels.
+    Still a 2x2 array.
     """
 
     def __init__(
@@ -414,12 +432,8 @@ class DayNightKernelFigure(TwoRowKernelFigure):
         )
 
 
-class HorizontalOnlyKernelFigure(BaseKernelFigure):
-    """The most common kind of averaging kernel figure
-
-    Being a 2x2 array of plots, with rows showing the kernel for the equator and
-    70N, and the columns showing vertical and horizontal kernels.
-    """
+class VerticalOnlyKernelFigure(BaseKernelFigure):
+    """Just a single row of vertical averaging kernels."""
 
     def __init__(
         self,
@@ -876,12 +890,8 @@ def validate_environment():
 
 
 if __name__ == "__main__":
-    """If we're just run on the command line, do all the work"""
-    kernels = read_kernels()
-    figures = setup_figures(kernels)
-    draw_figures(figures)
-    generate_all_ascii_summary_files(kernels)
-
+    # If we're just run on the command line, do all the work
+    generate_all_standard_averaging_kernel_figures_and_files()
 
 # cspell: words avkh
 # cspell: words avkv
