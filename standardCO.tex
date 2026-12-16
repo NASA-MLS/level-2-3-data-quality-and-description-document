@@ -35,7 +35,18 @@ In the mesosphere, the spectral lines measured by MLS are very narrow compared t
 
 
 \subsection{Resolution}
-\onestandardavk{CO}{CO}%
+% \onestandardavk{CO}{CO}%
+
+\begin{figure}%
+\begin{center}%
+\setlength{\figureheight}{5.0in}
+\includegraphics[height=\figureheight]{new_kernel_figures/avk-CO}\rule{2mm}{0pt}%
+\includegraphics[height=\figureheight, trim=89mm 0cm 0cm 0cm,clip=true]{new_kernel_figures/avk-CO_special-horizontal.pdf}
+\end{center}
+\caption{Typical two-dimensional (vertical and horizontal along-track) averaging kernels for the MLS \thisv #2#1 data at the equator (upper) and at 70\degsym N (lower); variation in the averaging kernels is sufficiently small that these are representative of typical profiles. Colored lines show the averaging kernels as a function of MLS retrieval level, indicating the region of the atmosphere from which information is contributing to the measurements on the individual retrieval surfaces, which are denoted by plus signs in corresponding colors.  The dashed black line indicates the resolution, determined from the full width at half maximum (FWHM) of the averaging kernels, approximately scaled into kilometers (top axes).  (Left) Vertical averaging kernels (integrated in the horizontal dimension for eleven along-track profiles) and resolution.  The solid black line shows the integrated area under each kernel (horizontally and vertically); values near unity imply that the majority of information for that MLS data point has come from the measurements, whereas lower values imply substantial contributions from a~priori information.  (Center) Horizontal averaging kernels (integrated in the vertical dimension) and resolution.  The horizontal averaging kernels are shown scaled such that a unit averaging kernel amplitude is equivalent to a factor of 10 change in pressure. (Right) as center, but with horizontal kernels integrated in the vertical dimension only over a limited pressure range (from pressures ten times larger to ten times smaller than the kernel level pressure), see text for motivation/details.}
+\label{fig:AvkCO}%
+\end{figure}
+
 
 Figure~\ref{fig:AvkCO} shows the horizontal and vertical averaging kernels for \thisv MLS CO\@. Estimated vertical and horizontal resolutions derived from the averaging kernels shown here are essentially identical to what was reported in the \prevv and \viv data quality documents. The vertical resolution is in the range 3.5--5\,km from the upper troposphere to the lower mesosphere, degrading to 6--7\,km in the upper mesosphere. Down to the 215\,hPa level, the vertical averaging kernels are sharply peaked at the level being retrieved, but while the \mbox{316-hPa} measurement contains a contribution from 316\,hPa, it has a larger contribution from 215\,hPa and a negative contribution around 100\,hPa of similar magnitude to that at 316\,hPa. The retrieved value at 316\,hPa is thus more an extrapolation of the profile higher in the UTLS than it is an independent measurement at 316\,hPa, and it is not recommended for scientific use.
 
